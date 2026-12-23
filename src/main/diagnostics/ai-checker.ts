@@ -1,4 +1,4 @@
-import { ProxyAgent, fetch as undiciFetch } from 'undici'
+import { Agent, ProxyAgent, fetch as undiciFetch } from 'undici'
 import {
   GOOGLE_AI_GROUP_NAME,
   PROBE_GROUP_NAME,
@@ -114,7 +114,10 @@ async function fetchThroughProxy(
   proxyUrl: string | null,
   timeoutMs = 7000
 ): Promise<{ status: number; finalUrl: string; body: string; latencyMs: number }> {
-  const dispatcher = proxyUrl ? new ProxyAgent(proxyUrl) : undefined
+  // Google AI / Gemini web pages return large CSP/cookie headers (>16KB)
+  const dispatcher = proxyUrl
+    ? new ProxyAgent({ uri: proxyUrl, maxHeaderSize: 131072 })
+    : new Agent({ maxHeaderSize: 131072 })
   const started = Date.now()
   try {
     const res = await undiciFetch(url, {

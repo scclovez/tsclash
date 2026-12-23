@@ -9,6 +9,8 @@
     height: 100%;
     margin: 0;
     padding: 0;
+    background-color: #080c14;
+    color: #e2e8f0;
   }
 
   ::-webkit-scrollbar {
@@ -19,26 +21,45 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #24314a;
+    background: rgba(148, 163, 184, 0.16);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #334669;
+    background: rgba(148, 163, 184, 0.28);
   }
 }
 
+.app-shell {
+  background:
+    radial-gradient(600px circle at 18% -10%, rgba(16, 185, 129, 0.11), transparent 60%),
+    radial-gradient(700px circle at 85% -15%, rgba(99, 102, 241, 0.12), transparent 60%),
+    #080c14;
+}
+
+.app-drag {
+  -webkit-app-region: drag;
+}
+
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
 .card {
-  @apply bg-surface-850 border border-surface-700/80 rounded-xl;
+  @apply rounded-2xl border border-white/[0.07] bg-white/[0.03] backdrop-blur-md shadow-[0_8px_30px_rgba(0,0,0,0.22)];
+}
+
+.card-interactive {
+  @apply rounded-2xl border border-white/[0.07] bg-white/[0.03] backdrop-blur-md transition duration-200 hover:border-white/[0.14] hover:bg-white/[0.05];
 }
 
 .btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-500 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-indigo-400 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-3.5 py-2 text-sm font-medium text-white shadow-[0_4px_16px_rgba(99,102,241,0.3)] transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
 }
 
 .btn-secondary {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg border border-surface-600 bg-surface-800 px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:bg-surface-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:border-white/[0.18] hover:bg-white/[0.08] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
 }
 
 .btn-emerald {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-3.5 py-2 text-sm font-medium text-slate-950 transition hover:bg-emerald-400 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-3.5 py-2 text-sm font-semibold text-slate-950 shadow-[0_4px_18px_rgba(52,211,153,0.28)] transition hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
 }

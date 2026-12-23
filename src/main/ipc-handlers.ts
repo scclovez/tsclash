@@ -1,5 +1,5 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron'
-import { DEFAULT_HARDENING } from '@shared/defaults'
+import { DEFAULT_HARDENING, GOOGLE_AI_GROUP_NAME } from '@shared/defaults'
 import { IPC } from '@shared/ipc'
 import type { AppBootstrapState, AppSettings, ProxyMode } from '@shared/types'
 import type { CoreManager } from './core/core-manager'
@@ -120,6 +120,22 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       await client.patchConfigs({ mode }).catch(async () => {
         await coreManager.reload()
       })
+      if (mode === 'global') {
+        try {
+          const proxies = await client.getProxies()
+          const globalGroup = proxies.groups.find((g) => g.name === 'GLOBAL')
+          if (globalGroup && (!globalGroup.now || globalGroup.now === 'DIRECT' || globalGroup.now === 'REJECT')) {
+            const preferred = globalGroup.all.includes(GOOGLE_AI_GROUP_NAME)
+              ? GOOGLE_AI_GROUP_NAME
+              : globalGroup.all.find((n) => n !== 'DIRECT' && n !== 'REJECT')
+            if (preferred) {
+              await client.selectProxy('GLOBAL', preferred)
+            }
+          }
+        } catch {
+          // Non-fatal
+        }
+      }
     }
     notifySettings(next)
     return next
@@ -293,5 +309,26 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       ? await dialog.showOpenDialog(win, options)
       : await dialog.showOpenDialog(options)
     return res.canceled ? null : (res.filePaths[0] ?? null)
+  })
+
+  // Frameless window controls
+  ipcMain.handle(IPC.WINDOW_MINIMIZE, () => {
+    deps.getWindow()?.minimize()
+  })
+  ipcMain.handle(IPC.WINDOW_MAXIMIZE_TOGGLE, () => {
+    const win = deps.getWindow()
+    if (!win) return false
+    if (win.isMaximized()) {
+      win.unmaximize()
+      return false
+    }
+    win.maximize()
+    return true
+  })
+  ipcMain.handle(IPC.WINDOW_CLOSE, () => {
+    deps.getWindow()?.close()
+  })
+  ipcMain.handle(IPC.WINDOW_IS_MAXIMIZED, () => {
+    return deps.getWindow()?.isMaximized() ?? false
   })
 }

@@ -67,7 +67,13 @@ export const IPC = {
   PLATFORM_GET_SYSPROXY: 'platform:getSystemProxy',
 
   DIALOG_PICK_YAML: 'dialog:pickYaml',
-  DIALOG_PICK_CORE: 'dialog:pickCore'
+  DIALOG_PICK_CORE: 'dialog:pickCore',
+
+  WINDOW_MINIMIZE: 'window:minimize',
+  WINDOW_MAXIMIZE_TOGGLE: 'window:maximizeToggle',
+  WINDOW_CLOSE: 'window:close',
+  WINDOW_IS_MAXIMIZED: 'window:isMaximized',
+  WINDOW_MAXIMIZED_CHANGED: 'window:maximizedChanged'
 } as const
 
 export interface TsClashApi {
@@ -116,10 +122,16 @@ export interface TsClashApi {
   pickYamlFile: () => Promise<string | null>
   pickCoreExecutable: () => Promise<string | null>
 
+  minimizeWindow: () => Promise<void>
+  toggleMaximizeWindow: () => Promise<boolean>
+  closeWindow: () => Promise<void>
+  isWindowMaximized: () => Promise<boolean>
+
   onCoreStatusChanged: (cb: (status: CoreStatus) => void) => () => void
   onSettingsChanged: (cb: (settings: AppSettings) => void) => () => void
   onTrafficUpdate: (cb: (tick: TrafficTick) => void) => () => void
   onConnectionsUpdate: (cb: (snap: ConnectionsSnapshot) => void) => () => void
   onLogEntry: (cb: (entry: LogEntry) => void) => () => void
   onNodeProbeProgress: (cb: (progress: NodeProbeProgress) => void) => () => void
+  onWindowMaximizedChanged: (cb: (maximized: boolean) => void) => () => void
 }

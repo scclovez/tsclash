@@ -64,12 +64,18 @@ const api: TsClashApi = {
   pickYamlFile: () => ipcRenderer.invoke(IPC.DIALOG_PICK_YAML),
   pickCoreExecutable: () => ipcRenderer.invoke(IPC.DIALOG_PICK_CORE),
 
+  minimizeWindow: () => ipcRenderer.invoke(IPC.WINDOW_MINIMIZE),
+  toggleMaximizeWindow: () => ipcRenderer.invoke(IPC.WINDOW_MAXIMIZE_TOGGLE),
+  closeWindow: () => ipcRenderer.invoke(IPC.WINDOW_CLOSE),
+  isWindowMaximized: () => ipcRenderer.invoke(IPC.WINDOW_IS_MAXIMIZED),
+
   onCoreStatusChanged: (cb) => subscribe<CoreStatus>(IPC.CORE_STATUS_CHANGED, cb),
   onSettingsChanged: (cb) => subscribe<AppSettings>(IPC.SETTINGS_CHANGED, cb),
   onTrafficUpdate: (cb) => subscribe<TrafficTick>(IPC.TRAFFIC_UPDATE, cb),
   onConnectionsUpdate: (cb) => subscribe<ConnectionsSnapshot>(IPC.CONNECTIONS_UPDATE, cb),
   onLogEntry: (cb) => subscribe<LogEntry>(IPC.LOGS_ENTRY, cb),
-  onNodeProbeProgress: (cb) => subscribe<NodeProbeProgress>(IPC.DIAG_NODE_PROBE_PROGRESS, cb)
+  onNodeProbeProgress: (cb) => subscribe<NodeProbeProgress>(IPC.DIAG_NODE_PROBE_PROGRESS, cb),
+  onWindowMaximizedChanged: (cb) => subscribe<boolean>(IPC.WINDOW_MAXIMIZED_CHANGED, cb)
 }
 
 contextBridge.exposeInMainWorld('tsclash', api)

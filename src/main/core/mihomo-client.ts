@@ -1,4 +1,9 @@
-import { DEFAULT_DELAY_TEST_URL, DEFAULT_DELAY_TIMEOUT_MS, GOOGLE_AI_GROUP_NAME } from '@shared/defaults'
+import {
+  DEFAULT_DELAY_TEST_URL,
+  DEFAULT_DELAY_TIMEOUT_MS,
+  GOOGLE_AI_AUTO_GROUP_NAME,
+  GOOGLE_AI_GROUP_NAME
+} from '@shared/defaults'
 import type {
   ConnectionsSnapshot,
   ProxiesPayload,
@@ -108,7 +113,6 @@ export class MihomoClient {
     for (const [name, item] of Object.entries(rawMap)) {
       if (item.hidden) continue
       if (GROUP_TYPES.has(item.type) && Array.isArray(item.all)) {
-        if (name === 'GLOBAL') continue
         groups.push({
           name,
           type: item.type,
@@ -129,12 +133,14 @@ export class MihomoClient {
       }
     }
 
-    // Pin Google AI group at the top
-    groups.sort((a, b) => {
-      if (a.name === GOOGLE_AI_GROUP_NAME) return -1
-      if (b.name === GOOGLE_AI_GROUP_NAME) return 1
-      return 0
-    })
+    // Pin Google AI group first, AI auto-select second, GLOBAL right after
+    const priority = (name: string): number => {
+      if (name === GOOGLE_AI_GROUP_NAME) return 0
+      if (name === GOOGLE_AI_AUTO_GROUP_NAME) return 1
+      if (name === 'GLOBAL') return 2
+      return 3
+    }
+    groups.sort((a, b) => priority(a.name) - priority(b.name))
 
     return { groups, nodes }
   }

@@ -1,11 +1,15 @@
 import yaml from 'js-yaml'
 import {
+  AI_PREFERRED_NODE_REGEX,
   CN_DNS_FALLBACK_DOMAINS,
+  DEFAULT_DELAY_TEST_URL,
   FAKE_IP_FILTERS,
+  GOOGLE_AI_AUTO_GROUP_NAME,
   GOOGLE_AI_DOMAINS,
   GOOGLE_AI_GROUP_NAME,
   GOOGLE_CORE_DOMAINS,
   INFO_NODE_REGEX,
+  PREFERRED_AI_REGION_REGEX,
   PROBE_GROUP_NAME,
   PROBE_LISTENER_NAME,
   RESTRICTED_AI_REGION_REGEX
@@ -47,6 +51,30 @@ interface RawClashConfig {
 
 export interface MergeOptions {
   hasGeositeDat: boolean
+}
+
+const INVALID_SERVER_HOSTS = new Set(['', '127.0.0.1', '0.0.0.0', 'localhost', '::1'])
+
+function isValidProxy(proxy: RawProxy | undefined): proxy is RawProxy {
+  if (!proxy || typeof proxy.name !== 'string') return false
+  const name = proxy.name.trim()
+  if (!name) return false
+  if (proxy.server !== undefined) {
+    const server = String(proxy.server).trim().toLowerCase()
+    if (INVALID_SERVER_HOSTS.has(server)) return false
+  }
+  if (proxy.port !== undefined) {
+    const port = Number(proxy.port)
+    if (!Number.isFinite(port) || port <= 0) return false
+  }
+  return true
+}
+
+function scoreAiCandidate(name: string): number {
+  let score = 0
+  if (AI_PREFERRED_NODE_REGEX.test(name)) score += 100
+  if (PREFERRED_AI_REGION_REGEX.test(name)) score += 20
+  return score
 }
 
 function asStringArray(value: unknown): string[] {
@@ -119,6 +147,10 @@ export function mergeRuntimeConfig(
   doc['unified-delay'] = true
   doc['tcp-concurrent'] = true
   doc['find-process-mode'] = 'strict'
+  doc['profile'] = {
+    'store-selected': true,
+    'store-fake-ip': true
+  }
 
   // IPv6 leak protection
   const ipv6Enabled = !settings.hardening.blockIpv6Leak
@@ -147,21 +179,25 @@ export function mergeRuntimeConfig(
 
     doc['dns'] = {
       enable: true,
-      listen: '127.0.0.1:1053',
+      listen: '127.0.0.1:10553',
       ipv6: ipv6Enabled,
       'enhanced-mode': 'fake-ip',
       'fake-ip-range': '198.18.0.1/16',
-      'respect-rules': true,
+      'respect-rules': false,
       'default-nameserver': ['223.5.5.5', '119.29.29.29'],
+      'direct-nameserver': ['223.5.5.5', '119.29.29.29'],
       'proxy-server-nameserver': [
         'https://dns.alidns.com/dns-query',
         'https://doh.pub/dns-query'
       ],
-      nameserver: ['https://1.1.1.1/dns-query', 'https://dns.google/dns-query'],
+      nameserver: [
+        'https://dns.alidns.com/dns-query',
+        'https://doh.pub/dns-query'
+      ],
       'fake-ip-filter': FAKE_IP_FILTERS,
       'nameserver-policy': nameserverPolicy
     }
-    appliedHardening.push('DNS + Fake-IP + respect-rules 接管')
+    appliedHardening.push('DNS + Fake-IP 防死锁接管')
   }
 
   // Domain sniffer
@@ -196,50 +232,79 @@ export function mergeRuntimeConfig(
     doc['tun'] = { enable: false }
   }
 
-  // Extract proxy names
+  // Extract proxy names (filtering invalid local/dummy server entries)
   const rawProxies = Array.isArray(doc.proxies) ? doc.proxies : []
-  const allProxyNames = rawProxies
-    .map((p) => (p && typeof p.name === 'string' ? p.name.trim() : ''))
-    .filter((name) => name.length > 0)
+  const validProxyNames = rawProxies.filter(isValidProxy).map((p) => p.name.trim())
+  const realNonInfoNodes = validProxyNames.filter((name) => !INFO_NODE_REGEX.test(name))
 
   // Clean existing proxy groups idempotently
   const existingGroups = Array.isArray(doc['proxy-groups']) ? doc['proxy-groups'] : []
   const filteredGroups = existingGroups.filter(
-    (g) => g && g.name !== GOOGLE_AI_GROUP_NAME && g.name !== PROBE_GROUP_NAME
+    (g) =>
+      g &&
+      g.name !== GOOGLE_AI_GROUP_NAME &&
+      g.name !== GOOGLE_AI_AUTO_GROUP_NAME &&
+      g.name !== PROBE_GROUP_NAME
   )
 
-  // Build Google AI dedicated group
+  // Build Google AI dedicated group + smart auto-select url-test group
   let googleAiNodeCount = 0
   if (settings.hardening.enableGoogleAiGroup) {
-    const nonInfoNodes = allProxyNames.filter((name) => !INFO_NODE_REGEX.test(name))
     let candidates = settings.hardening.excludeRestrictedAiRegions
-      ? nonInfoNodes.filter((name) => !RESTRICTED_AI_REGION_REGEX.test(name))
-      : nonInfoNodes
+      ? realNonInfoNodes.filter((name) => !RESTRICTED_AI_REGION_REGEX.test(name))
+      : realNonInfoNodes
 
-    if (candidates.length === 0 && nonInfoNodes.length > 0) {
-      candidates = nonInfoNodes
-      warnings.push('排除受限地区后无可用节点，Google AI 策略组已回退为包含全部节点。')
-    } else if (candidates.length === 0 && allProxyNames.length > 0) {
-      candidates = allProxyNames
+    if (candidates.length === 0 && realNonInfoNodes.length > 0) {
+      candidates = realNonInfoNodes
+      warnings.push('排除受限地区后无可用节点，Google AI 策略组已回退为包含全部有效节点。')
+    } else if (candidates.length === 0 && validProxyNames.length > 0) {
+      candidates = validProxyNames
     }
 
-    googleAiNodeCount = candidates.length
-    const groupProxies = candidates.length > 0 ? candidates : ['DIRECT']
+    // Prioritize AI/GPT-tagged and preferred-region nodes while keeping original relative order
+    const sortedCandidates = candidates
+      .map((name, idx) => ({ name, idx, score: scoreAiCandidate(name) }))
+      .sort((a, b) => b.score - a.score || a.idx - b.idx)
+      .map((entry) => entry.name)
+
+    googleAiNodeCount = sortedCandidates.length
 
     if (settings.hardening.excludeRestrictedAiRegions) {
-      appliedHardening.push('自动过滤 HK/MO/CN/RU 等受限地区节点')
+      appliedHardening.push('自动过滤 HK/MO/CN/RU 及机场提示/假节点')
     }
 
-    const googleAiGroup: RawProxyGroup = {
-      name: GOOGLE_AI_GROUP_NAME,
-      type: 'select',
-      proxies: groupProxies
+    const aiPreferredSubset = sortedCandidates.filter((name) => AI_PREFERRED_NODE_REGEX.test(name))
+    const autoTestProxies =
+      aiPreferredSubset.length >= 2 ? aiPreferredSubset : sortedCandidates
+
+    if (autoTestProxies.length > 0) {
+      const autoGroup: RawProxyGroup = {
+        name: GOOGLE_AI_AUTO_GROUP_NAME,
+        type: 'url-test',
+        url: DEFAULT_DELAY_TEST_URL,
+        interval: 300,
+        tolerance: 50,
+        proxies: autoTestProxies
+      }
+      const googleAiGroup: RawProxyGroup = {
+        name: GOOGLE_AI_GROUP_NAME,
+        type: 'select',
+        proxies: [GOOGLE_AI_AUTO_GROUP_NAME, ...sortedCandidates]
+      }
+      filteredGroups.unshift(googleAiGroup, autoGroup)
+      appliedHardening.push(`内置 ${GOOGLE_AI_AUTO_GROUP_NAME} (${autoTestProxies.length} 优选节点)`)
+    } else {
+      filteredGroups.unshift({
+        name: GOOGLE_AI_GROUP_NAME,
+        type: 'select',
+        proxies: ['DIRECT']
+      })
     }
-    filteredGroups.unshift(googleAiGroup)
   }
 
-  // Inject hidden zero-disruption probe group
-  const probeCandidates = allProxyNames.length > 0 ? [...allProxyNames, 'DIRECT'] : ['DIRECT']
+  // Inject hidden zero-disruption probe group (prefer real non-info nodes)
+  const probeSource = realNonInfoNodes.length > 0 ? realNonInfoNodes : validProxyNames
+  const probeCandidates = probeSource.length > 0 ? [...probeSource, 'DIRECT'] : ['DIRECT']
   const probeGroup: RawProxyGroup = {
     name: PROBE_GROUP_NAME,
     type: 'select',

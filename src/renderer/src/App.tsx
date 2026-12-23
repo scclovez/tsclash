@@ -16,6 +16,7 @@ import type {
   TrafficTick
 } from '@shared/types'
 import { Sidebar, type NavTab } from './components/Sidebar'
+import { TitleBar } from './components/TitleBar'
 import { ConnectionsPage } from './pages/ConnectionsPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { DiagnosticsPage } from './pages/DiagnosticsPage'
@@ -31,6 +32,7 @@ interface Toast {
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard')
   const [loading, setLoading] = useState(true)
+  const [maximized, setMaximized] = useState(false)
   const [settings, setSettings] = useState<AppSettings | null>(null)
   const [profiles, setProfiles] = useState<ProfileItem[]>([])
   const [coreStatus, setCoreStatus] = useState<CoreStatus | null>(null)
@@ -90,18 +92,22 @@ export default function App() {
     let mounted = true
     const init = async () => {
       try {
-        const state = await window.tsclash.getState()
+        const [state, isMax, history] = await Promise.all([
+          window.tsclash.getState(),
+          window.tsclash.isWindowMaximized(),
+          window.tsclash.getLogHistory()
+        ])
         if (!mounted) return
         setSettings(state.settings)
         setProfiles(state.profiles)
         setCoreStatus(state.coreStatus)
         setElevationStatus(state.elevationStatus)
         setLanIps(state.lanIps)
+        setMaximized(isMax)
+        setLogs(history)
         if (state.coreStatus.running) {
           void refreshProxies()
         }
-        const history = await window.tsclash.getLogHistory()
-        if (mounted) setLogs(history)
       } catch (err) {
         showToast('error', `初始化失败：${err instanceof Error ? err.message : String(err)}`)
       } finally {
@@ -144,6 +150,9 @@ export default function App() {
         if (progress.finished) {
           showToast('success', `已完成 ${progress.total} 个节点的 Google AI 解锁检测`)
         }
+      }),
+      window.tsclash.onWindowMaximizedChanged((nextMax) => {
+        setMaximized(nextMax)
       })
     ]
 
@@ -185,6 +194,7 @@ export default function App() {
     try {
       const next = await window.tsclash.setMode(mode)
       setSettings(next)
+      await refreshProxies()
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : String(err))
     }
@@ -283,187 +293,207 @@ export default function App() {
 
   if (loading || !settings || !coreStatus) {
     return (
-      <div className="flex h-full items-center justify-center bg-surface-900 text-sm text-slate-400">
+      <div className="app-shell flex h-full items-center justify-center text-sm text-slate-400">
         正在初始化 tsclash...
       </div>
     )
   }
 
+  const latestTraffic = trafficHistory[trafficHistory.length - 1] ?? {
+    up: 0,
+    down: 0,
+    timestamp: 0
+  }
+
   return (
-    <div className="flex h-full bg-surface-900 text-slate-100">
-      <Sidebar
-        activeTab={activeTab}
-        onSelect={setActiveTab}
+    <div className="app-shell flex h-full flex-col overflow-hidden text-slate-100">
+      <TitleBar
         coreStatus={coreStatus}
-        systemProxyEnabled={settings.systemProxyEnabled}
-        tunEnabled={settings.tunEnabled}
+        mode={settings.mode}
+        latestTraffic={latestTraffic}
+        maximized={maximized}
+        onMinimize={() => void window.tsclash.minimizeWindow()}
+        onToggleMaximize={() => void window.tsclash.toggleMaximizeWindow()}
+        onClose={() => void window.tsclash.closeWindow()}
       />
 
-      <main className="relative flex-1 overflow-y-auto p-6">
-        {toast && (
-          <div
-            className={`fixed right-5 top-5 z-50 flex max-w-sm items-center gap-2.5 rounded-xl border px-4 py-2.5 text-xs shadow-xl backdrop-blur ${
-              toast.type === 'success'
-                ? 'border-emerald-500/35 bg-surface-900/95 text-emerald-200'
-                : 'border-rose-500/35 bg-surface-900/95 text-rose-200'
-            }`}
-          >
-            {toast.type === 'success' ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-            ) : (
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
-            )}
-            <span className="flex-1">{toast.message}</span>
-            <button
-              type="button"
-              onClick={() => setToast(null)}
-              className="text-slate-500 hover:text-slate-200"
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <Sidebar
+          activeTab={activeTab}
+          onSelect={setActiveTab}
+          coreStatus={coreStatus}
+          systemProxyEnabled={settings.systemProxyEnabled}
+          tunEnabled={settings.tunEnabled}
+        />
+
+        <main className="relative flex-1 overflow-y-auto px-6 py-5">
+          {toast && (
+            <div
+              className={`fixed right-5 top-12 z-50 flex max-w-sm items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-xs shadow-2xl backdrop-blur-xl ${
+                toast.type === 'success'
+                  ? 'border-emerald-400/35 bg-[#0c141d]/95 text-emerald-200'
+                  : 'border-rose-400/35 bg-[#1a0f14]/95 text-rose-200'
+              }`}
             >
-              <X className="h-3.5 w-3.5" />
-            </button>
+              {toast.type === 'success' ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+              ) : (
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+              )}
+              <span className="flex-1">{toast.message}</span>
+              <button
+                type="button"
+                onClick={() => setToast(null)}
+                className="text-slate-500 hover:text-slate-200"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          <div className="mx-auto h-full max-w-6xl">
+            {activeTab === 'dashboard' && (
+              <DashboardPage
+                settings={settings}
+                coreStatus={coreStatus}
+                proxies={proxies}
+                trafficHistory={trafficHistory}
+                connectionCount={connections.connections.length}
+                busy={busy}
+                onToggleSystemProxy={handleToggleSystemProxy}
+                onToggleTun={handleToggleTun}
+                onSetMode={handleSetMode}
+                onSelectProxy={handleSelectProxy}
+                onStartCore={handleStartCore}
+                onStopCore={handleStopCore}
+                onReloadCore={handleReloadCore}
+                onNavigate={setActiveTab}
+              />
+            )}
+
+            {activeTab === 'proxies' && (
+              <ProxiesPage
+                mode={settings.mode}
+                coreStatus={coreStatus}
+                proxies={proxies}
+                aiResults={aiResults}
+                probeProgress={probeProgress}
+                onSelectProxy={handleSelectProxy}
+                onTestGroupDelay={handleTestGroupDelay}
+                onProbeNodes={handleProbeNodes}
+                onRefreshProxies={refreshProxies}
+              />
+            )}
+
+            {activeTab === 'profiles' && (
+              <ProfilesPage
+                profiles={profiles}
+                activeProfileId={settings.activeProfileId}
+                onImportUrl={async (url, name) => {
+                  await window.tsclash.importProfileUrl(url, name)
+                  await refreshProfiles()
+                  await refreshProxies()
+                  showToast('success', '订阅导入成功')
+                }}
+                onImportFile={async () => {
+                  const filePath = await window.tsclash.pickYamlFile()
+                  if (!filePath) return
+                  await window.tsclash.importProfileFile(filePath)
+                  await refreshProfiles()
+                  await refreshProxies()
+                  showToast('success', '本地订阅导入成功')
+                }}
+                onRefresh={async (id) => {
+                  await window.tsclash.refreshProfile(id)
+                  await refreshProfiles()
+                  await refreshProxies()
+                  showToast('success', '订阅已更新')
+                }}
+                onDelete={async (id) => {
+                  await window.tsclash.deleteProfile(id)
+                  await refreshProfiles()
+                  showToast('success', '订阅已删除')
+                }}
+                onActivate={async (id) => {
+                  const status = await window.tsclash.activateProfile(id)
+                  setCoreStatus(status)
+                  await refreshProxies()
+                  showToast('success', '已切换订阅并重载配置')
+                }}
+                onPreviewRuntime={(profileId) => window.tsclash.previewRuntimeConfig(profileId)}
+              />
+            )}
+
+            {activeTab === 'diagnostics' && (
+              <DiagnosticsPage
+                report={diagReport}
+                running={diagRunning}
+                onRunDiagnostics={handleRunDiagnostics}
+                onApplyFix={handleApplyFix}
+              />
+            )}
+
+            {activeTab === 'connections' && (
+              <ConnectionsPage
+                connections={connections}
+                logs={logs}
+                logsPaused={logsPaused}
+                onToggleLogsPaused={() => setLogsPaused((v) => !v)}
+                onCloseConnection={async (id) => {
+                  await window.tsclash.closeConnection(id)
+                }}
+                onCloseAllConnections={async () => {
+                  await window.tsclash.closeAllConnections()
+                  showToast('success', '已断开全部连接')
+                }}
+                onClearLogs={async () => {
+                  await window.tsclash.clearLogs()
+                  setLogs([])
+                }}
+              />
+            )}
+
+            {activeTab === 'settings' && (
+              <SettingsPage
+                settings={settings}
+                coreStatus={coreStatus}
+                elevationStatus={elevationStatus}
+                lanIps={lanIps}
+                onUpdateSettings={handleUpdateSettings}
+                onPickCoreExecutable={async () => {
+                  const picked = await window.tsclash.pickCoreExecutable()
+                  if (!picked) return
+                  await handleUpdateSettings({ customCorePath: picked })
+                  showToast('success', '已更新自定义内核路径')
+                }}
+                onInstallElevationTask={async () => {
+                  try {
+                    const status = await window.tsclash.installElevationTask()
+                    setElevationStatus(status)
+                    showToast(
+                      status.taskInstalled ? 'success' : 'error',
+                      status.taskInstalled
+                        ? '免弹窗提权任务已安装'
+                        : '提权任务未完成安装（可能已取消 UAC 授权）'
+                    )
+                  } catch (err) {
+                    showToast('error', err instanceof Error ? err.message : String(err))
+                  }
+                }}
+                onUninstallElevationTask={async () => {
+                  try {
+                    const status = await window.tsclash.uninstallElevationTask()
+                    setElevationStatus(status)
+                    showToast('success', '已卸载免弹窗提权任务')
+                  } catch (err) {
+                    showToast('error', err instanceof Error ? err.message : String(err))
+                  }
+                }}
+              />
+            )}
           </div>
-        )}
-
-        <div className="mx-auto h-full max-w-6xl">
-          {activeTab === 'dashboard' && (
-            <DashboardPage
-              settings={settings}
-              coreStatus={coreStatus}
-              proxies={proxies}
-              trafficHistory={trafficHistory}
-              connectionCount={connections.connections.length}
-              busy={busy}
-              onToggleSystemProxy={handleToggleSystemProxy}
-              onToggleTun={handleToggleTun}
-              onSetMode={handleSetMode}
-              onStartCore={handleStartCore}
-              onStopCore={handleStopCore}
-              onReloadCore={handleReloadCore}
-              onNavigate={setActiveTab}
-            />
-          )}
-
-          {activeTab === 'proxies' && (
-            <ProxiesPage
-              coreStatus={coreStatus}
-              proxies={proxies}
-              aiResults={aiResults}
-              probeProgress={probeProgress}
-              onSelectProxy={handleSelectProxy}
-              onTestGroupDelay={handleTestGroupDelay}
-              onProbeNodes={handleProbeNodes}
-              onRefreshProxies={refreshProxies}
-            />
-          )}
-
-          {activeTab === 'profiles' && (
-            <ProfilesPage
-              profiles={profiles}
-              activeProfileId={settings.activeProfileId}
-              onImportUrl={async (url, name) => {
-                await window.tsclash.importProfileUrl(url, name)
-                await refreshProfiles()
-                await refreshProxies()
-                showToast('success', '订阅导入成功')
-              }}
-              onImportFile={async () => {
-                const filePath = await window.tsclash.pickYamlFile()
-                if (!filePath) return
-                await window.tsclash.importProfileFile(filePath)
-                await refreshProfiles()
-                await refreshProxies()
-                showToast('success', '本地订阅导入成功')
-              }}
-              onRefresh={async (id) => {
-                await window.tsclash.refreshProfile(id)
-                await refreshProfiles()
-                await refreshProxies()
-                showToast('success', '订阅已更新')
-              }}
-              onDelete={async (id) => {
-                await window.tsclash.deleteProfile(id)
-                await refreshProfiles()
-                showToast('success', '订阅已删除')
-              }}
-              onActivate={async (id) => {
-                const status = await window.tsclash.activateProfile(id)
-                setCoreStatus(status)
-                await refreshProxies()
-                showToast('success', '已切换订阅并重载配置')
-              }}
-              onPreviewRuntime={(profileId) => window.tsclash.previewRuntimeConfig(profileId)}
-            />
-          )}
-
-          {activeTab === 'diagnostics' && (
-            <DiagnosticsPage
-              report={diagReport}
-              running={diagRunning}
-              onRunDiagnostics={handleRunDiagnostics}
-              onApplyFix={handleApplyFix}
-            />
-          )}
-
-          {activeTab === 'connections' && (
-            <ConnectionsPage
-              connections={connections}
-              logs={logs}
-              logsPaused={logsPaused}
-              onToggleLogsPaused={() => setLogsPaused((v) => !v)}
-              onCloseConnection={async (id) => {
-                await window.tsclash.closeConnection(id)
-              }}
-              onCloseAllConnections={async () => {
-                await window.tsclash.closeAllConnections()
-                showToast('success', '已断开全部连接')
-              }}
-              onClearLogs={async () => {
-                await window.tsclash.clearLogs()
-                setLogs([])
-              }}
-            />
-          )}
-
-          {activeTab === 'settings' && (
-            <SettingsPage
-              settings={settings}
-              coreStatus={coreStatus}
-              elevationStatus={elevationStatus}
-              lanIps={lanIps}
-              onUpdateSettings={handleUpdateSettings}
-              onPickCoreExecutable={async () => {
-                const picked = await window.tsclash.pickCoreExecutable()
-                if (!picked) return
-                await handleUpdateSettings({ customCorePath: picked })
-                showToast('success', '已更新自定义内核路径')
-              }}
-              onInstallElevationTask={async () => {
-                try {
-                  const status = await window.tsclash.installElevationTask()
-                  setElevationStatus(status)
-                  showToast(
-                    status.taskInstalled ? 'success' : 'error',
-                    status.taskInstalled
-                      ? '免弹窗提权任务已安装'
-                      : '提权任务未完成安装（可能已取消 UAC 授权）'
-                  )
-                } catch (err) {
-                  showToast('error', err instanceof Error ? err.message : String(err))
-                }
-              }}
-              onUninstallElevationTask={async () => {
-                try {
-                  const status = await window.tsclash.uninstallElevationTask()
-                  setElevationStatus(status)
-                  showToast('success', '已卸载免弹窗提权任务')
-                } catch (err) {
-                  showToast('error', err instanceof Error ? err.message : String(err))
-                }
-              }}
-            />
-          )}
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   )
 }

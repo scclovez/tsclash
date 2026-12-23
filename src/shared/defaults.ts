@@ -1,12 +1,14 @@
 import type { AppSettings, HardeningConfig } from './types'
 
 export const GOOGLE_AI_GROUP_NAME = '🤖 Google AI'
+export const GOOGLE_AI_AUTO_GROUP_NAME = '⚡ AI 自动优选'
 export const PROBE_GROUP_NAME = '__tsclash_probe__'
 export const PROBE_LISTENER_NAME = 'tsclash-probe'
 
 export const GOOGLE_AI_DOMAINS = [
   'gemini.google.com',
   'aistudio.google.com',
+  'ai.studio',
   'generativelanguage.googleapis.com',
   'alkalimakersuite-pa.clients6.google.com',
   'aisandbox-pa.googleapis.com',
@@ -27,27 +29,37 @@ export const GOOGLE_AI_DOMAINS = [
   'cloudcode-pa.googleapis.com',
   'daily-cloudcode-pa.sandbox.googleapis.com',
   'cloudaicompanion.googleapis.com',
-  'o.pki.goog'
+  'o.pki.goog',
+  'pki.goog'
 ]
 
 export const GOOGLE_CORE_DOMAINS = [
   'google.com',
   'googleapis.com',
+  'googleapis.cn',
   'gstatic.com',
   'googleusercontent.com',
   'googlevideo.com',
   'accounts.google.com',
   'g.co',
   'ggpht.com',
+  'gvt1.com',
+  'gvt2.com',
   'withgoogle.com',
   'recaptcha.net'
 ]
+
+export const AI_PREFERRED_NODE_REGEX =
+  /\b(GPT|AI|Gemini|OpenAI|ChatGPT)\b|解锁|原生|住宅|家宽/i
+
+export const PREFERRED_AI_REGION_REGEX =
+  /(^|[\s\-_[\]()|])(US|USA|SG|SGP|JP|JPN|TW|TWN|UK|GBR|CA|CAN|DE|DEU|KR|KOR)([\s\-_[\]()|]|$)|美国|美國|新加坡|狮城|日本|东京|大阪|台湾|台灣|英国|英國|加拿大|德国|德國|韩国|韓國/i
 
 export const RESTRICTED_AI_REGION_REGEX =
   /(^|[\s\-_[\]()|])(HK|Hong\s*Kong|HKG|MO|Macau|Macao|CN|China|CHN|RU|Russia|BY|Belarus)([\s\-_[\]()|]|$)|香港|澳门|澳門|中国|中國|内地|俄罗斯|俄羅斯|白俄/i
 
 export const INFO_NODE_REGEX =
-  /剩余流量|剩餘流量|到期|官网|官網|套餐|重置|群组|群組|频道|頻道|地址|防失联|通知|过期|過期|expire|traffic|notice|website|telegram/i
+  /过滤掉|条线路|线路数|剩余|剩餘|到期|套餐|官网|官網|重置|群组|群組|频道|頻道|地址|防失联|失联|通知|公告|更新|维护|客服|网址|教程|使用说明|节点数|过期|過期|expire|traffic|notice|website|telegram|filter/i
 
 export const RESTRICTED_COUNTRY_CODES = new Set([
   'HK',

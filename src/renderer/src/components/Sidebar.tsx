@@ -5,8 +5,7 @@ import {
   Globe,
   LayoutDashboard,
   Settings,
-  ShieldCheck,
-  Sparkles
+  ShieldCheck
 } from 'lucide-react'
 import type { CoreStatus } from '@shared/types'
 
@@ -26,12 +25,16 @@ interface SidebarProps {
   tunEnabled: boolean
 }
 
-const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+const NAV_ITEMS: Array<{
+  id: NavTab
+  label: string
+  icon: React.ComponentType<{ className?: string }>
+}> = [
   { id: 'dashboard', label: '仪表盘', icon: LayoutDashboard },
   { id: 'proxies', label: '节点代理', icon: Globe },
   { id: 'profiles', label: '订阅管理', icon: FileCode2 },
-  { id: 'diagnostics', label: 'Google AI 体检', icon: ShieldCheck },
-  { id: 'connections', label: '连接与日志', icon: Activity },
+  { id: 'diagnostics', label: 'AI 体检', icon: ShieldCheck },
+  { id: 'connections', label: '连接日志', icon: Activity },
   { id: 'settings', label: '设置', icon: Settings }
 ]
 
@@ -43,23 +46,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   tunEnabled
 }) => {
   return (
-    <aside className="flex h-full w-56 shrink-0 flex-col border-r border-surface-700/80 bg-surface-950 px-3 py-4">
-      <div className="mb-6 flex items-center gap-2.5 px-2">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/20 to-indigo-500/30 ring-1 ring-emerald-400/30">
-          <Sparkles className="h-5 w-5 text-emerald-400" />
-        </div>
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-base font-semibold tracking-tight text-slate-100">tsclash</span>
-            <span
-              className={`h-2 w-2 rounded-full ${
-                coreStatus.running ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]' : 'bg-slate-600'
-              }`}
-              title={coreStatus.running ? '内核运行中' : '内核未运行'}
-            />
-          </div>
-          <p className="text-[11px] text-slate-500">Google AI 代理守护</p>
-        </div>
+    <aside className="flex h-full w-52 shrink-0 flex-col border-r border-white/[0.06] bg-black/20 px-3 py-4 backdrop-blur-md">
+      <div className="mb-3 px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+        导航
       </div>
 
       <nav className="flex-1 space-y-1">
@@ -71,41 +60,57 @@ export const Sidebar: React.FC<SidebarProps> = ({
               key={item.id}
               type="button"
               onClick={() => onSelect(item.id)}
-              className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+              className={`group relative flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-medium transition duration-150 ${
                 active
-                  ? 'bg-indigo-500/15 text-indigo-300 ring-1 ring-indigo-400/25'
-                  : 'text-slate-400 hover:bg-surface-800 hover:text-slate-200'
+                  ? 'bg-gradient-to-r from-emerald-500/15 via-indigo-500/15 to-transparent text-white ring-1 ring-white/[0.1]'
+                  : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
               }`}
             >
-              <Icon className={`h-4 w-4 ${active ? 'text-indigo-400' : 'text-slate-500'}`} />
+              {active && (
+                <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-gradient-to-b from-emerald-400 to-indigo-400" />
+              )}
+              <Icon
+                className={`h-4 w-4 transition ${
+                  active ? 'text-emerald-300' : 'text-slate-500 group-hover:text-slate-300'
+                }`}
+              />
               <span>{item.label}</span>
             </button>
           )
         })}
       </nav>
 
-      <div className="mt-4 space-y-2 rounded-xl border border-surface-700/70 bg-surface-900/90 p-3">
-        <div className="flex items-center justify-between text-xs">
+      <div className="mt-4 space-y-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.025] p-3">
+        <div className="flex items-center justify-between text-[11px]">
           <span className="text-slate-500">内核状态</span>
-          <span className={coreStatus.running ? 'font-medium text-emerald-400' : 'text-rose-400'}>
+          <span
+            className={`inline-flex items-center gap-1.5 font-medium ${
+              coreStatus.running ? 'text-emerald-300' : 'text-slate-400'
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                coreStatus.running ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'
+              }`}
+            />
             {coreStatus.running ? '运行中' : '已停止'}
           </span>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
           <span
-            className={`flex-1 rounded-md py-1 text-center text-[11px] font-medium ${
+            className={`rounded-lg py-1 text-center text-[10px] font-medium transition ${
               systemProxyEnabled
-                ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/25'
-                : 'bg-surface-800 text-slate-500'
+                ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/25'
+                : 'bg-white/[0.04] text-slate-500'
             }`}
           >
             系统代理
           </span>
           <span
-            className={`flex-1 rounded-md py-1 text-center text-[11px] font-medium ${
+            className={`rounded-lg py-1 text-center text-[10px] font-medium transition ${
               tunEnabled && coreStatus.tunActive
-                ? 'bg-indigo-500/20 text-indigo-300 ring-1 ring-indigo-500/30'
-                : 'bg-surface-800 text-slate-500'
+                ? 'bg-indigo-500/20 text-indigo-200 ring-1 ring-indigo-400/30'
+                : 'bg-white/[0.04] text-slate-500'
             }`}
           >
             TUN

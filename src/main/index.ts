@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { app, BrowserWindow, shell } from 'electron'
+import { GOOGLE_AI_GROUP_NAME } from '@shared/defaults'
 import { IPC } from '@shared/ipc'
 import { CoreManager } from './core/core-manager'
 import { MihomoClient } from './core/mihomo-client'
@@ -41,10 +42,11 @@ function createWindow(store: AppStore): BrowserWindow {
   const win = new BrowserWindow({
     width: 1180,
     height: 760,
-    minWidth: 980,
-    minHeight: 660,
+    minWidth: 960,
+    minHeight: 640,
     show: false,
-    backgroundColor: '#0b0f19',
+    frame: false,
+    backgroundColor: '#080c14',
     icon: iconPath,
     title: 'tsclash',
     autoHideMenuBar: true,
@@ -54,6 +56,13 @@ function createWindow(store: AppStore): BrowserWindow {
       nodeIntegration: false,
       sandbox: false
     }
+  })
+
+  win.on('maximize', () => {
+    if (!win.isDestroyed()) win.webContents.send(IPC.WINDOW_MAXIMIZED_CHANGED, true)
+  })
+  win.on('unmaximize', () => {
+    if (!win.isDestroyed()) win.webContents.send(IPC.WINDOW_MAXIMIZED_CHANGED, false)
   })
 
   win.on('ready-to-show', () => {
@@ -161,6 +170,22 @@ app.whenReady().then(async () => {
       const updated = store.updateSettings({ mode })
       if (coreManager.getStatus().running) {
         await client.patchConfigs({ mode }).catch(() => {})
+        if (mode === 'global') {
+          try {
+            const proxies = await client.getProxies()
+            const globalGroup = proxies.groups.find((g) => g.name === 'GLOBAL')
+            if (globalGroup && (!globalGroup.now || globalGroup.now === 'DIRECT' || globalGroup.now === 'REJECT')) {
+              const preferred = globalGroup.all.includes(GOOGLE_AI_GROUP_NAME)
+                ? GOOGLE_AI_GROUP_NAME
+                : globalGroup.all.find((n) => n !== 'DIRECT' && n !== 'REJECT')
+              if (preferred) {
+                await client.selectProxy('GLOBAL', preferred)
+              }
+            }
+          } catch {
+            // Non-fatal
+          }
+        }
       }
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send(IPC.SETTINGS_CHANGED, updated)
