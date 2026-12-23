@@ -105,6 +105,7 @@ app.whenReady().then(async () => {
     },
     {
       onTraffic: (tick) => sendToWindow(IPC.TRAFFIC_UPDATE, tick),
+      onMemory: (tick) => sendToWindow(IPC.CORE_MEMORY_UPDATE, tick),
       onConnections: (snap) => sendToWindow(IPC.CONNECTIONS_UPDATE, snap),
       onLog: (entry) => sendToWindow(IPC.LOGS_ENTRY, entry)
     }

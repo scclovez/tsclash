@@ -1,20 +1,19 @@
 import WebSocket from 'ws'
-import type { ConnectionsSnapshot, LogEntry, TrafficTick } from '@shared/types'
+import type { ConnectionsSnapshot, LogEntry, MemoryTick, TrafficTick } from '@shared/types'
 
 const MAX_LOG_HISTORY = 500
 
+type StreamName = 'traffic' | 'memory' | 'connections' | 'logs'
+
 export interface StreamHandlers {
   onTraffic: (tick: TrafficTick) => void
+  onMemory?: (tick: MemoryTick) => void
   onConnections: (snap: ConnectionsSnapshot) => void
   onLog: (entry: LogEntry) => void
 }
 
 export class StreamHub {
-  private sockets: {
-    traffic?: WebSocket
-    connections?: WebSocket
-    logs?: WebSocket
-  } = {}
+  private sockets: Partial<Record<StreamName, WebSocket>> = {}
   private timers: Record<string, NodeJS.Timeout | undefined> = {}
   private running = false
   private logHistory: LogEntry[] = []
@@ -29,6 +28,7 @@ export class StreamHub {
     if (this.running) return
     this.running = true
     this.connect('traffic')
+    this.connect('memory')
     this.connect('connections')
     this.connect('logs')
   }
@@ -41,6 +41,7 @@ export class StreamHub {
       delete this.timers[key]
     }
     this.closeSocket('traffic')
+    this.closeSocket('memory')
     this.closeSocket('connections')
     this.closeSocket('logs')
     this.retryCounts = {}
@@ -59,7 +60,7 @@ export class StreamHub {
     this.logHistory = []
   }
 
-  private closeSocket(name: 'traffic' | 'connections' | 'logs'): void {
+  private closeSocket(name: StreamName): void {
     const ws = this.sockets[name]
     if (ws) {
       ws.removeAllListeners()
@@ -68,7 +69,7 @@ export class StreamHub {
     }
   }
 
-  private scheduleReconnect(name: 'traffic' | 'connections' | 'logs'): void {
+  private scheduleReconnect(name: StreamName): void {
     if (!this.running) return
     const existing = this.timers[name]
     if (existing) clearTimeout(existing)
@@ -81,7 +82,7 @@ export class StreamHub {
     }, delay)
   }
 
-  private connect(name: 'traffic' | 'connections' | 'logs'): void {
+  private connect(name: StreamName): void {
     if (!this.running) return
     this.closeSocket(name)
 
@@ -107,6 +108,11 @@ export class StreamHub {
               up: Number(data.up ?? 0),
               down: Number(data.down ?? 0),
               timestamp: Date.now()
+            })
+          } else if (name === 'memory') {
+            this.handlers.onMemory?.({
+              inuse: Number(data.inuse ?? 0),
+              oslimit: Number(data.oslimit ?? 0)
             })
           } else if (name === 'connections') {
             this.handlers.onConnections({

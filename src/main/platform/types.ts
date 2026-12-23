@@ -8,7 +8,7 @@ export interface ElevatedLaunchOptions {
 
 export interface PlatformAdapter {
   readonly platform: NodeJS.Platform
-  setSystemProxy(host: string, port: number): Promise<void>
+  setSystemProxy(host: string, port: number, bypass?: string): Promise<void>
   clearSystemProxy(): Promise<void>
   getSystemProxyStatus(): Promise<SystemProxyStatus>
   getElevationStatus(): Promise<ElevationStatus>

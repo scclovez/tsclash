@@ -1,11 +1,12 @@
 import React from 'react'
 import {
   Activity,
-  FileCode2,
+  FileText,
+  FolderCog,
   Globe,
   LayoutDashboard,
-  Settings,
-  ShieldCheck
+  ShieldCheck,
+  SlidersHorizontal
 } from 'lucide-react'
 import type { CoreStatus } from '@shared/types'
 
@@ -13,16 +14,15 @@ export type NavTab =
   | 'dashboard'
   | 'proxies'
   | 'profiles'
+  | 'requests'
+  | 'rules'
   | 'diagnostics'
-  | 'connections'
-  | 'settings'
+  | 'tools'
 
 interface SidebarProps {
   activeTab: NavTab
   onSelect: (tab: NavTab) => void
   coreStatus: CoreStatus
-  systemProxyEnabled: boolean
-  tunEnabled: boolean
 }
 
 const NAV_ITEMS: Array<{
@@ -31,26 +31,23 @@ const NAV_ITEMS: Array<{
   icon: React.ComponentType<{ className?: string }>
 }> = [
   { id: 'dashboard', label: '仪表盘', icon: LayoutDashboard },
-  { id: 'proxies', label: '节点代理', icon: Globe },
-  { id: 'profiles', label: '订阅管理', icon: FileCode2 },
+  { id: 'proxies', label: '代理', icon: Globe },
+  { id: 'profiles', label: '配置', icon: FolderCog },
+  { id: 'requests', label: '请求', icon: Activity },
+  { id: 'rules', label: '规则', icon: FileText },
   { id: 'diagnostics', label: 'AI 体检', icon: ShieldCheck },
-  { id: 'connections', label: '连接日志', icon: Activity },
-  { id: 'settings', label: '设置', icon: Settings }
+  { id: 'tools', label: '工具', icon: SlidersHorizontal }
 ]
 
-export const Sidebar: React.FC<SidebarProps> = ({
-  activeTab,
-  onSelect,
-  coreStatus,
-  systemProxyEnabled,
-  tunEnabled
-}) => {
+export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelect, coreStatus }) => {
   return (
-    <aside className="flex h-full w-52 shrink-0 flex-col border-r border-white/[0.06] bg-black/20 px-3 py-4 backdrop-blur-md">
-      <div className="mb-3 px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-        导航
-      </div>
-
+    <aside
+      className="flex h-full w-48 shrink-0 flex-col px-2.5 py-3"
+      style={{
+        backgroundColor: 'var(--m3-rail)',
+        borderRight: '1px solid var(--m3-border)'
+      }}
+    >
       <nav className="flex-1 space-y-1">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon
@@ -60,62 +57,46 @@ export const Sidebar: React.FC<SidebarProps> = ({
               key={item.id}
               type="button"
               onClick={() => onSelect(item.id)}
-              className={`group relative flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-medium transition duration-150 ${
-                active
-                  ? 'bg-gradient-to-r from-emerald-500/15 via-indigo-500/15 to-transparent text-white ring-1 ring-white/[0.1]'
-                  : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
-              }`}
+              className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-[13px] font-medium transition-colors"
+              style={{
+                backgroundColor: active ? 'var(--m3-primary-container)' : 'transparent',
+                color: active ? 'var(--m3-on-primary-container)' : 'var(--m3-text-2)'
+              }}
             >
-              {active && (
-                <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-gradient-to-b from-emerald-400 to-indigo-400" />
-              )}
-              <Icon
-                className={`h-4 w-4 transition ${
-                  active ? 'text-emerald-300' : 'text-slate-500 group-hover:text-slate-300'
-                }`}
-              />
+              <Icon className="h-[18px] w-[18px] shrink-0" />
               <span>{item.label}</span>
             </button>
           )
         })}
       </nav>
 
-      <div className="mt-4 space-y-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.025] p-3">
-        <div className="flex items-center justify-between text-[11px]">
-          <span className="text-slate-500">内核状态</span>
+      <div
+        className="mt-3 rounded-2xl px-3.5 py-2.5 text-[11px]"
+        style={{
+          backgroundColor: 'var(--m3-surface)',
+          border: '1px solid var(--m3-border)'
+        }}
+      >
+        <div className="flex items-center justify-between">
+          <span style={{ color: 'var(--m3-text-3)' }}>mihomo</span>
           <span
-            className={`inline-flex items-center gap-1.5 font-medium ${
-              coreStatus.running ? 'text-emerald-300' : 'text-slate-400'
-            }`}
+            className="inline-flex items-center gap-1.5 font-medium"
+            style={{ color: coreStatus.running ? '#10b981' : 'var(--m3-text-3)' }}
           >
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                coreStatus.running ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'
-              }`}
+              className={`h-1.5 w-1.5 rounded-full ${coreStatus.running ? 'animate-pulse' : ''}`}
+              style={{
+                backgroundColor: coreStatus.running ? '#10b981' : 'var(--m3-text-3)'
+              }}
             />
             {coreStatus.running ? '运行中' : '已停止'}
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          <span
-            className={`rounded-lg py-1 text-center text-[10px] font-medium transition ${
-              systemProxyEnabled
-                ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/25'
-                : 'bg-white/[0.04] text-slate-500'
-            }`}
-          >
-            系统代理
-          </span>
-          <span
-            className={`rounded-lg py-1 text-center text-[10px] font-medium transition ${
-              tunEnabled && coreStatus.tunActive
-                ? 'bg-indigo-500/20 text-indigo-200 ring-1 ring-indigo-400/30'
-                : 'bg-white/[0.04] text-slate-500'
-            }`}
-          >
-            TUN
-          </span>
-        </div>
+        {coreStatus.version && (
+          <div className="mt-0.5 truncate font-mono text-[10px]" style={{ color: 'var(--m3-text-3)' }}>
+            {coreStatus.version}
+          </div>
+        )}
       </div>
     </aside>
   )

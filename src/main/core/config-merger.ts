@@ -81,7 +81,26 @@ function asStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 }
 
-function buildInjectedRules(settings: AppSettings): { rules: string[]; labels: string[] } {
+function normalizeCustomRules(customRules?: string[]): string[] {
+  if (!Array.isArray(customRules)) return []
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const raw of customRules) {
+    if (typeof raw !== 'string') continue
+    const line = raw.trim()
+    if (!line || line.startsWith('#') || !line.includes(',')) continue
+    if (seen.has(line)) continue
+    seen.add(line)
+    result.push(line)
+  }
+  return result
+}
+
+function buildInjectedRules(settings: AppSettings): {
+  rules: string[]
+  labels: string[]
+  customRuleSet: Set<string>
+} {
   const rules: string[] = []
   const labels: string[] = []
   const { hardening } = settings
@@ -89,6 +108,13 @@ function buildInjectedRules(settings: AppSettings): { rules: string[]; labels: s
   if (hardening.blockQuic) {
     rules.push('AND,((NETWORK,UDP),(DST-PORT,443)),REJECT')
     labels.push('阻断 QUIC (UDP 443)')
+  }
+
+  const customRules = normalizeCustomRules(settings.customRules)
+  const customRuleSet = new Set(customRules)
+  if (customRules.length > 0) {
+    rules.push(...customRules)
+    labels.push(`自定义覆写规则 (${customRules.length} 条)`)
   }
 
   if (hardening.enableGoogleAiGroup) {
@@ -105,13 +131,14 @@ function buildInjectedRules(settings: AppSettings): { rules: string[]; labels: s
     }
   }
 
-  return { rules, labels }
+  return { rules, labels, customRuleSet }
 }
 
-function isAlreadyInjectedRule(rule: string): boolean {
+function isAlreadyInjectedRule(rule: string, customRuleSet: Set<string>): boolean {
   const trimmed = rule.trim()
   if (trimmed === 'AND,((NETWORK,UDP),(DST-PORT,443)),REJECT') return true
   if (trimmed.endsWith(`,${GOOGLE_AI_GROUP_NAME}`)) return true
+  if (customRuleSet.has(trimmed)) return true
   return false
 }
 
@@ -329,8 +356,8 @@ export function mergeRuntimeConfig(
   doc['listeners'] = filteredListeners
 
   // Prepend high-priority rules idempotently
-  const existingRules = asStringArray(doc.rules).filter((r) => !isAlreadyInjectedRule(r))
-  const { rules: injectedRules, labels: ruleLabels } = buildInjectedRules(settings)
+  const { rules: injectedRules, labels: ruleLabels, customRuleSet } = buildInjectedRules(settings)
+  const existingRules = asStringArray(doc.rules).filter((r) => !isAlreadyInjectedRule(r, customRuleSet))
   appliedHardening.push(...ruleLabels)
 
   if (existingRules.length === 0) {

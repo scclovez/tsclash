@@ -47,6 +47,11 @@ export class AppStore {
     const merged: AppSettings = {
       ...DEFAULT_SETTINGS,
       ...loaded,
+      customRules: Array.isArray(loaded.customRules) ? [...loaded.customRules] : [],
+      systemProxyBypass:
+        typeof loaded.systemProxyBypass === 'string' && loaded.systemProxyBypass.trim()
+          ? loaded.systemProxyBypass
+          : DEFAULT_SETTINGS.systemProxyBypass,
       hardening: {
         ...DEFAULT_HARDENING,
         ...(loaded.hardening ?? {})
@@ -81,6 +86,7 @@ export class AppStore {
   getSettings(): AppSettings {
     return {
       ...this.settings,
+      customRules: [...this.settings.customRules],
       hardening: { ...this.settings.hardening }
     }
   }
@@ -89,6 +95,9 @@ export class AppStore {
     const next: AppSettings = {
       ...this.settings,
       ...partial,
+      customRules: Array.isArray(partial.customRules)
+        ? [...partial.customRules]
+        : [...this.settings.customRules],
       hardening: {
         ...this.settings.hardening,
         ...(partial.hardening ?? {})

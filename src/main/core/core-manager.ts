@@ -265,7 +265,11 @@ export class CoreManager {
   async applySystemProxy(enabled: boolean): Promise<void> {
     const settings = this.store.getSettings()
     if (enabled) {
-      await this.platform.setSystemProxy('127.0.0.1', settings.mixedPort)
+      await this.platform.setSystemProxy(
+        '127.0.0.1',
+        settings.mixedPort,
+        settings.systemProxyBypass
+      )
       this.managedSystemProxy = true
     } else {
       await this.platform.clearSystemProxy()

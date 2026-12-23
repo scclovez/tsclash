@@ -7,10 +7,13 @@ import type {
   CoreStatus,
   ElevationStatus,
   LogEntry,
+  MemoryTick,
+  NetworkIpInfo,
   NodeProbeProgress,
   ProfileItem,
   ProxiesPayload,
   ProxyMode,
+  RuleItem,
   RuntimeConfigPreview,
   SystemProxyStatus,
   TrafficTick
@@ -18,12 +21,17 @@ import type {
 
 export const IPC = {
   APP_GET_STATE: 'app:getState',
+  APP_OPEN_DATA_DIR: 'app:openDataDir',
 
   CORE_GET_STATUS: 'core:getStatus',
   CORE_START: 'core:start',
   CORE_STOP: 'core:stop',
   CORE_RESTART: 'core:restart',
   CORE_RELOAD: 'core:reload',
+  CORE_GET_RULES: 'core:getRules',
+  CORE_FLUSH_FAKEIP: 'core:flushFakeIp',
+  CORE_UPDATE_GEO: 'core:updateGeo',
+  CORE_MEMORY_UPDATE: 'core:memoryUpdate',
   CORE_STATUS_CHANGED: 'core:statusChanged',
 
   SETTINGS_UPDATE: 'settings:update',
@@ -35,6 +43,10 @@ export const IPC = {
   PROFILES_LIST: 'profiles:list',
   PROFILES_IMPORT_URL: 'profiles:importUrl',
   PROFILES_IMPORT_FILE: 'profiles:importFile',
+  PROFILES_IMPORT_TEXT: 'profiles:importText',
+  PROFILES_UPDATE_META: 'profiles:updateMeta',
+  PROFILES_READ_RAW: 'profiles:readRaw',
+  PROFILES_SAVE_RAW: 'profiles:saveRaw',
   PROFILES_REFRESH: 'profiles:refresh',
   PROFILES_DELETE: 'profiles:delete',
   PROFILES_ACTIVATE: 'profiles:activate',
@@ -46,6 +58,7 @@ export const IPC = {
   PROXIES_TEST_GROUP_DELAY: 'proxies:testGroupDelay',
 
   DIAG_RUN_FULL: 'diagnostics:runFull',
+  DIAG_CHECK_NETWORK_IP: 'diagnostics:checkNetworkIp',
   DIAG_PROBE_NODES: 'diagnostics:probeNodes',
   DIAG_NODE_PROBE_PROGRESS: 'diagnostics:nodeProbeProgress',
   DIAG_APPLY_FIX: 'diagnostics:applyFix',
@@ -78,12 +91,16 @@ export const IPC = {
 
 export interface TsClashApi {
   getState: () => Promise<AppBootstrapState>
+  openDataDir: () => Promise<void>
 
   getCoreStatus: () => Promise<CoreStatus>
   startCore: () => Promise<CoreStatus>
   stopCore: () => Promise<CoreStatus>
   restartCore: () => Promise<CoreStatus>
   reloadCore: () => Promise<CoreStatus>
+  getRules: () => Promise<RuleItem[]>
+  flushFakeIpCache: () => Promise<void>
+  updateGeoDatabases: () => Promise<void>
 
   updateSettings: (partial: Partial<AppSettings>) => Promise<AppSettings>
   setMode: (mode: ProxyMode) => Promise<AppSettings>
@@ -93,6 +110,10 @@ export interface TsClashApi {
   listProfiles: () => Promise<ProfileItem[]>
   importProfileUrl: (url: string, name?: string) => Promise<ProfileItem>
   importProfileFile: (filePath: string, name?: string) => Promise<ProfileItem>
+  importProfileText: (content: string, name?: string) => Promise<ProfileItem>
+  updateProfileMeta: (id: string, meta: { name: string; url?: string }) => Promise<ProfileItem>
+  readProfileRaw: (id: string) => Promise<string>
+  saveProfileRaw: (id: string, content: string) => Promise<ProfileItem>
   refreshProfile: (id: string) => Promise<ProfileItem>
   deleteProfile: (id: string) => Promise<void>
   activateProfile: (id: string) => Promise<CoreStatus>
@@ -104,6 +125,7 @@ export interface TsClashApi {
   testGroupDelay: (groupName: string) => Promise<Record<string, number>>
 
   runFullDiagnostics: () => Promise<AiDiagnosticReport>
+  checkNetworkIp: () => Promise<NetworkIpInfo>
   probeNodesForGoogleAi: (nodeNames: string[]) => Promise<AiUnlockResult[]>
   applyDiagnosticFix: (action: string) => Promise<void>
 
@@ -130,6 +152,7 @@ export interface TsClashApi {
   onCoreStatusChanged: (cb: (status: CoreStatus) => void) => () => void
   onSettingsChanged: (cb: (settings: AppSettings) => void) => () => void
   onTrafficUpdate: (cb: (tick: TrafficTick) => void) => () => void
+  onMemoryUpdate: (cb: (mem: MemoryTick) => void) => () => void
   onConnectionsUpdate: (cb: (snap: ConnectionsSnapshot) => void) => () => void
   onLogEntry: (cb: (entry: LogEntry) => void) => () => void
   onNodeProbeProgress: (cb: (progress: NodeProbeProgress) => void) => () => void

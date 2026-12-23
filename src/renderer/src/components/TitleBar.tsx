@@ -1,13 +1,13 @@
 import React from 'react'
-import { ArrowDown, ArrowUp, Copy, Minus, Sparkles, Square, X } from 'lucide-react'
-import type { CoreStatus, ProxyMode, TrafficTick } from '@shared/types'
-import { formatSpeed } from '../utils/format'
+import { Copy, Minus, Moon, Sparkles, Square, Sun, X } from 'lucide-react'
+import type { CoreStatus, ProxyMode } from '@shared/types'
 
 interface TitleBarProps {
   coreStatus: CoreStatus
   mode: ProxyMode
-  latestTraffic: TrafficTick
+  effectiveTheme: 'light' | 'dark'
   maximized: boolean
+  onToggleTheme: () => void
   onMinimize: () => void
   onToggleMaximize: () => void
   onClose: () => void
@@ -22,76 +22,89 @@ const MODE_LABELS: Record<ProxyMode, string> = {
 export const TitleBar: React.FC<TitleBarProps> = ({
   coreStatus,
   mode,
-  latestTraffic,
+  effectiveTheme,
   maximized,
+  onToggleTheme,
   onMinimize,
   onToggleMaximize,
   onClose
 }) => {
   return (
-    <header className="app-drag flex h-9 shrink-0 items-center justify-between border-b border-white/[0.06] bg-black/25 pl-3.5 backdrop-blur-md">
+    <header
+      className="app-drag flex h-9 shrink-0 items-center justify-between pl-3.5"
+      style={{
+        backgroundColor: 'var(--m3-rail)',
+        borderBottom: '1px solid var(--m3-border)'
+      }}
+    >
       <div className="flex items-center gap-2.5">
-        <div className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-emerald-400/25 to-indigo-500/30 ring-1 ring-emerald-400/30">
-          <Sparkles className="h-3 w-3 text-emerald-300" />
+        <div
+          className="flex h-5 w-5 items-center justify-center rounded-md"
+          style={{
+            backgroundColor: 'var(--m3-primary-container)',
+            color: 'var(--m3-on-primary-container)'
+          }}
+        >
+          <Sparkles className="h-3 w-3" />
         </div>
-        <span className="text-xs font-semibold tracking-wide text-slate-100">tsclash</span>
+        <span className="text-xs font-semibold tracking-wide" style={{ color: 'var(--m3-text)' }}>
+          tsclash
+        </span>
         <span
-          className={`h-1.5 w-1.5 rounded-full transition-colors ${
-            coreStatus.running
-              ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]'
-              : 'bg-slate-600'
-          }`}
+          className="h-1.5 w-1.5 rounded-full"
+          style={{
+            backgroundColor: coreStatus.running ? '#10b981' : 'var(--m3-text-3)'
+          }}
           title={coreStatus.running ? '内核运行中' : '内核已停止'}
         />
-        <span className="rounded-md bg-white/[0.05] px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
+        <span
+          className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+          style={{
+            backgroundColor: 'var(--m3-surface-2)',
+            color: 'var(--m3-text-2)'
+          }}
+        >
           {MODE_LABELS[mode]}
         </span>
       </div>
 
-      <div className="flex h-full items-center">
-        {coreStatus.running && (
-          <div className="mr-3 hidden items-center gap-3 rounded-full border border-white/[0.06] bg-white/[0.03] px-2.5 py-0.5 font-mono text-[10px] sm:flex">
-            <span className="inline-flex items-center gap-1 text-emerald-300">
-              <ArrowDown className="h-2.5 w-2.5" />
-              {formatSpeed(latestTraffic.down)}
-            </span>
-            <span className="inline-flex items-center gap-1 text-indigo-300">
-              <ArrowUp className="h-2.5 w-2.5" />
-              {formatSpeed(latestTraffic.up)}
-            </span>
-          </div>
-        )}
-
-        <div className="app-no-drag flex h-full items-center">
-          <button
-            type="button"
-            onClick={onMinimize}
-            className="flex h-full w-11 items-center justify-center text-slate-400 transition hover:bg-white/[0.08] hover:text-slate-100"
-            title="最小化"
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onToggleMaximize}
-            className="flex h-full w-11 items-center justify-center text-slate-400 transition hover:bg-white/[0.08] hover:text-slate-100"
-            title={maximized ? '还原' : '最大化'}
-          >
-            {maximized ? (
-              <Copy className="h-3 w-3 rotate-90" />
-            ) : (
-              <Square className="h-3 w-3" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-full w-11 items-center justify-center text-slate-400 transition hover:bg-rose-500/90 hover:text-white"
-            title="关闭"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
+      <div className="app-no-drag flex h-full items-center">
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          className="flex h-full w-10 items-center justify-center transition hover:bg-black/10 dark:hover:bg-white/10"
+          style={{ color: 'var(--m3-text-2)' }}
+          title={effectiveTheme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+        >
+          {effectiveTheme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+        </button>
+        <button
+          type="button"
+          onClick={onMinimize}
+          className="flex h-full w-11 items-center justify-center transition hover:bg-black/10 dark:hover:bg-white/10"
+          style={{ color: 'var(--m3-text-2)' }}
+          title="最小化"
+        >
+          <Minus className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={onToggleMaximize}
+          className="flex h-full w-11 items-center justify-center transition hover:bg-black/10 dark:hover:bg-white/10"
+          style={{ color: 'var(--m3-text-2)' }}
+          title={maximized ? '还原' : '最大化'}
+        >
+          {maximized ? <Copy className="h-3 w-3 rotate-90" /> : <Square className="h-3 w-3" />}
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          className="flex h-full w-11 items-center justify-center transition hover:bg-rose-500 hover:text-white"
+          style={{ color: 'var(--m3-text-2)' }}
+          title="关闭"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
       </div>
     </header>
   )

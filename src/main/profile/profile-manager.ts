@@ -250,6 +250,72 @@ export class ProfileManager {
     return updated
   }
 
+  async importFromText(content: string, name?: string): Promise<ProfileItem> {
+    const validation = validateClashYaml(content)
+    if (!validation.valid) {
+      throw new Error(validation.error ?? '剪贴板 YAML 配置验证失败')
+    }
+
+    const id = crypto.randomUUID()
+    const item: ProfileItem = {
+      id,
+      name: (name?.trim() || `导入配置-${new Date().toLocaleTimeString('zh-CN', { hour12: false })}`).slice(0, 64),
+      sourceType: 'local',
+      updatedAt: Date.now(),
+      nodeCount: validation.nodeCount
+    }
+
+    this.store.writeProfileYaml(id, content)
+    const profiles = this.store.getProfiles()
+    profiles.unshift(item)
+    this.store.saveProfiles(profiles)
+
+    if (!this.store.getSettings().activeProfileId) {
+      this.store.updateSettings({ activeProfileId: id })
+    }
+    return item
+  }
+
+  updateMeta(id: string, meta: { name: string; url?: string }): ProfileItem {
+    const profiles = this.store.getProfiles()
+    const idx = profiles.findIndex((p) => p.id === id)
+    if (idx === -1) throw new Error('找不到指定订阅')
+    const current = profiles[idx]
+    const updated: ProfileItem = {
+      ...current,
+      name: meta.name.trim() || current.name,
+      url: meta.url !== undefined ? meta.url.trim() || undefined : current.url,
+      sourceType:
+        meta.url && /^https?:\/\//i.test(meta.url.trim()) ? 'url' : current.sourceType
+    }
+    profiles[idx] = updated
+    this.store.saveProfiles(profiles)
+    return updated
+  }
+
+  readRaw(id: string): string {
+    return this.store.readProfileYaml(id)
+  }
+
+  saveRaw(id: string, content: string): ProfileItem {
+    const validation = validateClashYaml(content)
+    if (!validation.valid) {
+      throw new Error(validation.error ?? 'YAML 内容验证失败')
+    }
+    const profiles = this.store.getProfiles()
+    const idx = profiles.findIndex((p) => p.id === id)
+    if (idx === -1) throw new Error('找不到指定订阅')
+    this.store.writeProfileYaml(id, content)
+    const updated: ProfileItem = {
+      ...profiles[idx],
+      updatedAt: Date.now(),
+      nodeCount: validation.nodeCount
+    }
+    profiles[idx] = updated
+    this.store.saveProfiles(profiles)
+    return updated
+  }
+
   deleteProfile(id: string): void {
     const profiles = this.store.getProfiles().filter((p) => p.id !== id)
     this.store.saveProfiles(profiles)

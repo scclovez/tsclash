@@ -208,4 +208,28 @@ rules:
     })
     expect(quicRules).toHaveLength(1)
   })
+
+  it('prepends normalized customRules idempotently and skips comments/blanks', () => {
+    const settings = makeSettings({
+      customRules: [
+        '',
+        '   # user comment',
+        'DOMAIN-SUFFIX,claude.ai,🤖 Google AI',
+        'DOMAIN-SUFFIX,openai.com,Proxy',
+        'DOMAIN-SUFFIX,claude.ai,🤖 Google AI',
+        'invalid-no-comma'
+      ]
+    })
+    const first = mergeRuntimeConfig(SAMPLE_YAML, settings, { hasGeositeDat: true })
+    const second = mergeRuntimeConfig(first.yaml, settings, { hasGeositeDat: true })
+    const doc = yaml.load(second.yaml) as Record<string, any>
+    const rules = doc.rules as string[]
+
+    expect(rules[0]).toBe('AND,((NETWORK,UDP),(DST-PORT,443)),REJECT')
+    expect(rules[1]).toBe('DOMAIN-SUFFIX,claude.ai,🤖 Google AI')
+    expect(rules[2]).toBe('DOMAIN-SUFFIX,openai.com,Proxy')
+    expect(rules.filter((r) => r === 'DOMAIN-SUFFIX,claude.ai,🤖 Google AI')).toHaveLength(1)
+    expect(rules.some((r) => r.includes('comment'))).toBe(false)
+    expect(rules).not.toContain('invalid-no-comma')
+  })
 })

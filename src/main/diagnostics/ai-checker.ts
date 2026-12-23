@@ -9,6 +9,7 @@ import type {
   AiUnlockResult,
   AiUnlockStatus,
   DiagnosticItem,
+  NetworkIpInfo,
   NodeProbeProgress
 } from '@shared/types'
 import type { CoreManager } from '../core/core-manager'
@@ -153,6 +154,27 @@ export class AiChecker {
     private readonly client: MihomoClient,
     private readonly platform: PlatformAdapter
   ) {}
+
+  async checkNetworkIp(): Promise<NetworkIpInfo> {
+    const settings = this.store.getSettings()
+    const running = this.coreManager.getStatus().running
+    const proxyUrl = running ? `http://127.0.0.1:${settings.mixedPort}` : null
+    const res = await fetchThroughProxy('https://ipwho.is/', proxyUrl, 7000)
+    const json = JSON.parse(res.body) as {
+      ip?: string
+      country_code?: string
+      country?: string
+      connection?: { isp?: string }
+    }
+    return {
+      ip: json.ip || '未知',
+      countryCode: json.country_code || '',
+      country: json.country || '未知',
+      isp: json.connection?.isp || '未知',
+      latencyMs: res.latencyMs,
+      checkedAt: Date.now()
+    }
+  }
 
   async runFullDiagnostics(): Promise<AiDiagnosticReport> {
     const items: DiagnosticItem[] = []

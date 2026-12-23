@@ -106,13 +106,14 @@ async function runPowerShell(script: string, timeoutMs = 15000): Promise<string>
 export class WindowsPlatformAdapter implements PlatformAdapter {
   readonly platform = 'win32' as const
 
-  async setSystemProxy(host: string, port: number): Promise<void> {
+  async setSystemProxy(host: string, port: number, bypass?: string): Promise<void> {
     const server = `${host}:${port}`
+    const override = (bypass?.trim() || WINDOWS_PROXY_BYPASS)
     const script = `
 $path = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'
 Set-ItemProperty -Path $path -Name ProxyEnable -Type DWord -Value 1
 Set-ItemProperty -Path $path -Name ProxyServer -Type String -Value '${escapePowerShellSingleQuoted(server)}'
-Set-ItemProperty -Path $path -Name ProxyOverride -Type String -Value '${escapePowerShellSingleQuoted(WINDOWS_PROXY_BYPASS)}'
+Set-ItemProperty -Path $path -Name ProxyOverride -Type String -Value '${escapePowerShellSingleQuoted(override)}'
 ${buildWinInetRefreshCommand()}
 `
     await runPowerShell(script)

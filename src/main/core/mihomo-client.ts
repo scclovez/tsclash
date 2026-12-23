@@ -8,7 +8,8 @@ import type {
   ConnectionsSnapshot,
   ProxiesPayload,
   ProxyGroup,
-  ProxyNode
+  ProxyNode,
+  RuleItem
 } from '@shared/types'
 
 interface RawMihomoProxy {
@@ -204,5 +205,27 @@ export class MihomoClient {
     await this.request<void>('/connections', {
       method: 'DELETE'
     })
+  }
+
+  async getRules(): Promise<RuleItem[]> {
+    const data = await this.request<{ rules?: RuleItem[] }>('/rules')
+    return Array.isArray(data?.rules) ? data.rules : []
+  }
+
+  async flushFakeIpCache(): Promise<void> {
+    await this.request<void>('/cache/fakeip/flush', {
+      method: 'POST'
+    })
+  }
+
+  async updateGeoDatabases(): Promise<void> {
+    await this.request<void>(
+      '/configs/geo',
+      {
+        method: 'POST',
+        body: JSON.stringify({})
+      },
+      30000
+    )
   }
 }

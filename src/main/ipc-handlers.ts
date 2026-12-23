@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain } from 'electron'
+import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { DEFAULT_HARDENING, GOOGLE_AI_GROUP_NAME } from '@shared/defaults'
 import { IPC } from '@shared/ipc'
 import type { AppBootstrapState, AppSettings, ProxyMode } from '@shared/types'
@@ -52,8 +52,15 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     }
   })
 
+  ipcMain.handle(IPC.APP_OPEN_DATA_DIR, async () => {
+    await shell.openPath(store.baseDir)
+  })
+
   // Core lifecycle
   ipcMain.handle(IPC.CORE_GET_STATUS, () => coreManager.getStatus())
+  ipcMain.handle(IPC.CORE_GET_RULES, () => client.getRules())
+  ipcMain.handle(IPC.CORE_FLUSH_FAKEIP, () => client.flushFakeIpCache())
+  ipcMain.handle(IPC.CORE_UPDATE_GEO, () => client.updateGeoDatabases())
   ipcMain.handle(IPC.CORE_START, async () => {
     const status = await coreManager.start()
     deps.getTray()?.refreshMenu()
@@ -94,7 +101,12 @@ export function registerIpcHandlers(deps: IpcDeps): void {
 
     const hardeningChanged =
       JSON.stringify(prev.hardening) !== JSON.stringify(next.hardening) ||
+      JSON.stringify(prev.customRules) !== JSON.stringify(next.customRules) ||
       prev.logLevel !== next.logLevel
+
+    if (prev.systemProxyBypass !== next.systemProxyBypass && next.systemProxyEnabled) {
+      await coreManager.applySystemProxy(true).catch(() => {})
+    }
 
     if (coreManager.getStatus().running) {
       if (portsOrSecretChanged) {
@@ -178,6 +190,30 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     }
     return item
   })
+  ipcMain.handle(IPC.PROFILES_IMPORT_TEXT, async (_event, content: string, name?: string) => {
+    const item = await profileManager.importFromText(content, name)
+    if (store.getSettings().activeProfileId === item.id) {
+      notifySettings(store.getSettings())
+      if (coreManager.getStatus().running) {
+        await coreManager.reload()
+      }
+    }
+    return item
+  })
+  ipcMain.handle(
+    IPC.PROFILES_UPDATE_META,
+    (_event, id: string, meta: { name: string; url?: string }) => {
+      return profileManager.updateMeta(id, meta)
+    }
+  )
+  ipcMain.handle(IPC.PROFILES_READ_RAW, (_event, id: string) => profileManager.readRaw(id))
+  ipcMain.handle(IPC.PROFILES_SAVE_RAW, async (_event, id: string, content: string) => {
+    const item = profileManager.saveRaw(id, content)
+    if (store.getSettings().activeProfileId === id && coreManager.getStatus().running) {
+      await coreManager.reload()
+    }
+    return item
+  })
   ipcMain.handle(IPC.PROFILES_REFRESH, async (_event, id: string) => {
     const item = await profileManager.refreshProfile(id)
     if (store.getSettings().activeProfileId === id && coreManager.getStatus().running) {
@@ -215,6 +251,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
 
   // Diagnostics & AI Unlock Probe
   ipcMain.handle(IPC.DIAG_RUN_FULL, () => aiChecker.runFullDiagnostics())
+  ipcMain.handle(IPC.DIAG_CHECK_NETWORK_IP, () => aiChecker.checkNetworkIp())
   ipcMain.handle(IPC.DIAG_PROBE_NODES, (_event, nodeNames: string[]) =>
     aiChecker.probeNodesForGoogleAi(nodeNames, (progress) => {
       broadcast(deps.getWindow(), IPC.DIAG_NODE_PROBE_PROGRESS, progress)

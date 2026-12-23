@@ -2,6 +2,14 @@ export type ProxyMode = 'rule' | 'global' | 'direct'
 
 export type LogLevel = 'silent' | 'error' | 'warning' | 'info' | 'debug'
 
+export type ThemeMode = 'system' | 'light' | 'dark'
+
+export type AccentColor = 'blue' | 'indigo' | 'emerald' | 'violet' | 'rose' | 'amber'
+
+export type ProxySortMode = 'default' | 'delay' | 'name'
+
+export type ProxyColumns = 2 | 3
+
 export interface HardeningConfig {
   /** Create and pin a dedicated Google AI select group */
   enableGoogleAiGroup: boolean
@@ -33,6 +41,12 @@ export interface AppSettings {
   closeToTray: boolean
   customCorePath: string
   activeProfileId: string | null
+  themeMode: ThemeMode
+  accentColor: AccentColor
+  proxySortMode: ProxySortMode
+  proxyColumns: ProxyColumns
+  customRules: string[]
+  systemProxyBypass: string
   hardening: HardeningConfig
 }
 
@@ -142,6 +156,27 @@ export interface TrafficTick {
   up: number
   down: number
   timestamp: number
+}
+
+export interface MemoryTick {
+  inuse: number
+  oslimit: number
+}
+
+export interface RuleItem {
+  type: string
+  payload: string
+  proxy: string
+  size?: number
+}
+
+export interface NetworkIpInfo {
+  ip: string
+  countryCode: string
+  country: string
+  isp: string
+  latencyMs: number
+  checkedAt: number
 }
 
 export interface ConnectionMetadata {

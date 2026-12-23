@@ -149,6 +149,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   closeToTray: true,
   customCorePath: '',
   activeProfileId: null,
+  themeMode: 'system',
+  accentColor: 'blue',
+  proxySortMode: 'default',
+  proxyColumns: 3,
+  customRules: [],
+  systemProxyBypass: WINDOWS_PROXY_BYPASS,
   hardening: { ...DEFAULT_HARDENING }
 }
 
