@@ -110,7 +110,31 @@ function generatePng(size) {
   ])
 }
 
-const outPath = path.resolve(process.cwd(), 'resources', 'icon.png')
-fs.mkdirSync(path.dirname(outPath), { recursive: true })
-fs.writeFileSync(outPath, generatePng(256))
-console.log(`Generated icon at ${outPath}`)
+function wrapPngAsIco(pngBuffer) {
+  // ICONDIR (6 bytes)
+  const header = Buffer.alloc(6)
+  header.writeUInt16LE(0, 0) // reserved
+  header.writeUInt16LE(1, 2) // type: 1 = ICO
+  header.writeUInt16LE(1, 4) // count: 1 image
+
+  // ICONDIRENTRY (16 bytes)
+  const entry = Buffer.alloc(16)
+  entry.writeUInt8(0, 0) // width: 0 = 256px
+  entry.writeUInt8(0, 1) // height: 0 = 256px
+  entry.writeUInt8(0, 2) // color count
+  entry.writeUInt8(0, 3) // reserved
+  entry.writeUInt16LE(1, 4) // planes
+  entry.writeUInt16LE(32, 6) // bit depth
+  entry.writeUInt32LE(pngBuffer.length, 8) // image size in bytes
+  entry.writeUInt32LE(22, 12) // offset (6 + 16)
+
+  return Buffer.concat([header, entry, pngBuffer])
+}
+
+const pngData = generatePng(256)
+const outPngPath = path.resolve(process.cwd(), 'resources', 'icon.png')
+const outIcoPath = path.resolve(process.cwd(), 'resources', 'icon.ico')
+fs.mkdirSync(path.dirname(outPngPath), { recursive: true })
+fs.writeFileSync(outPngPath, pngData)
+fs.writeFileSync(outIcoPath, wrapPngAsIco(pngData))
+console.log(`Generated icon at ${outPngPath} and ${outIcoPath}`)

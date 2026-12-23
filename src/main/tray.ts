@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import { app, Menu, nativeImage, Tray } from 'electron'
 import type { ProxyMode } from '@shared/types'
@@ -27,7 +28,7 @@ export class AppTray {
       path.join(app.getAppPath(), 'resources', 'icon.png'),
       path.join(process.cwd(), 'resources', 'icon.png')
     ].filter(Boolean)
-    return candidates[0]
+    return candidates.find((p) => fs.existsSync(p)) ?? candidates[0]
   }
 
   init(): void {

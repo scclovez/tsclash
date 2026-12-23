@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import { app, BrowserWindow, shell } from 'electron'
 import { IPC } from '@shared/ipc'
@@ -26,8 +27,17 @@ function sendToWindow(channel: string, payload: unknown): void {
   }
 }
 
+function resolveAppIconPath(): string {
+  const candidates = [
+    process.resourcesPath ? path.join(process.resourcesPath, 'icon.png') : '',
+    path.join(app.getAppPath(), 'resources', 'icon.png'),
+    path.join(process.cwd(), 'resources', 'icon.png')
+  ].filter(Boolean)
+  return candidates.find((p) => fs.existsSync(p)) ?? candidates[0]
+}
+
 function createWindow(store: AppStore): BrowserWindow {
-  const iconPath = path.join(app.getAppPath(), 'resources', 'icon.png')
+  const iconPath = resolveAppIconPath()
   const win = new BrowserWindow({
     width: 1180,
     height: 760,
